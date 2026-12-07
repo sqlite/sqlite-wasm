@@ -29,7 +29,7 @@
 **
 ** SQLITE_VERSION "3.55.0"
 ** SQLITE_VERSION_NUMBER 3055000
-** SQLITE_SOURCE_ID "2026-11-27 14:15:20 6bf72f2ee6e211f05c26fdf558cc29a58f288bea53bbcc8e2c0b1328cf456d72"
+** SQLITE_SOURCE_ID "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985"
 **
 ** Emscripten SDK: 6.0.13
 */
@@ -562,7 +562,7 @@ async function createWasm() {
 
   // Expose the build-time hash so that custom Module['instantiateWasm']
   // callbacks can implement their own COS-aware loading path.
-  Module['wasmHash'] = { algorithm: 'SHA-256', value: '4d3621f1fe4613e4f123a73a691fe3a2e6cb4f3cf4b25a3b77c6f7c73b6820ac' };
+  Module['wasmHash'] = { algorithm: 'SHA-256', value: '179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5' };
 
   // User shell pages can write their own Module.instantiateWasm = function(imports, successCallback) callback
   // to manually instantiate the Wasm module themselves. This allows pages to
@@ -4988,7 +4988,7 @@ Module.runSQLite3PostLoadInit = async function(
 **
 ** SQLITE_VERSION "3.55.0"
 ** SQLITE_VERSION_NUMBER 3055000
-** SQLITE_SOURCE_ID "2026-11-27 14:15:20 6bf72f2ee6e211f05c26fdf558cc29a58f288bea53bbcc8e2c0b1328cf456d72"
+** SQLITE_SOURCE_ID "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985"
 **
 ** Emscripten SDK: 6.0.13
 */
@@ -7236,7 +7236,7 @@ sqlite3ApiBootstrap.defaultConfig = Object.create(null);
 */
 sqlite3ApiBootstrap.sqlite3 = undefined;
 sqlite3ApiBootstrap.initializers.push(function(sqlite3){
-  sqlite3.version = {"libVersion": "3.55.0", "libVersionNumber": 3055000, "sourceId": "2026-11-27 14:15:20 6bf72f2ee6e211f05c26fdf558cc29a58f288bea53bbcc8e2c0b1328cf456d72","downloadVersion": 3550000,"scm":{ "sha3-256": "6bf72f2ee6e211f05c26fdf558cc29a58f288bea53bbcc8e2c0b1328cf456d72","branch": "trunk","tags": "","datetime": "2026-11-27T14:15:20.131Z"}};
+  sqlite3.version = {"libVersion": "3.55.0", "libVersionNumber": 3055000, "sourceId": "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985","downloadVersion": 3550000,"scm":{ "sha3-256": "c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985","branch": "trunk","tags": "release major-release version-3.55.0","datetime": "2026-12-07T14:18:39.794Z"}};
 });
 /**
   2022-07-08
@@ -13847,6 +13847,19 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
   util.disposers.db.push(__oo1NativeDisposerDB);
   util.disposers.stmt.push(__oo1NativeDisposerStmt);
 
+  /**
+     Helper for DB.transaction() and DB.savepoint(). If (sqlite3*)
+     dbPtr is truthy and not in autocommit mode, sqlite3_exec()'s the
+     given SQL code (rollback command(s)). See bugs:970ffc0748 for why
+     this exists.
+  */
+  const __tryToRollBack = (dbPtr, sql)=>{
+    if( dbPtr && !capi.sqlite3_get_autocommit(dbPtr) ){
+      try{ capi.sqlite3_exec(dbPtr, sql, null, null, null) }
+      catch(e){/*ignored - we're already propagating an exception*/}
+    }
+  };
+
   DB.prototype = {
     /** Returns true if this db handle is open, else false. */
     isOpen: function(){
@@ -14578,7 +14591,7 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
        rolls back or commits the transaction, depending on whether the
        callback throws. The callback is passed this db object as its
        only argument. On success, returns the result of the
-       callback. Throws on error.
+       callback. Throws or propagates an exception on error.
 
        Transactions may not be nested, so this will throw if it is
        called recursively. For nested transactions, use the
@@ -14607,7 +14620,7 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
         this.exec("COMMIT");
         return rc;
       }catch(e){
-        this.exec("ROLLBACK");
+        __tryToRollBack(this.pointer, "ROLLBACK");
         throw e;
       }
     },
@@ -14627,7 +14640,8 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
         this.exec("RELEASE oo1");
         return rc;
       }catch(e){
-        this.exec("ROLLBACK to SAVEPOINT oo1; RELEASE SAVEPOINT oo1");
+        __tryToRollBack(this.pointer,
+                        "ROLLBACK to SAVEPOINT oo1; RELEASE SAVEPOINT oo1");
         throw e;
       }
     },
@@ -17539,8 +17553,19 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
         cache.popError();
         try{
           const jzName = wasm.cstrToJs(zName);
-          if( cache.rxJournalSuffix.test(jzName) ){
-            recordHandler.xRcrdDelete(zName, cache.zKeyJrnl);
+          const store = cache.rxJournalSuffix.test(jzName)
+                ? storageForZClass(jzName) : undefined;
+          if( store ){
+            /* The journal record is keyed on the db's name, as it
+               is for the C impl, not on the "-journal" name. */
+            const scope = wasm.scopedAllocPush();
+            try{
+              recordHandler.xRcrdDelete(
+                wasm.scopedAllocCString(store.jzClass), cache.zKeyJrnl
+              );
+            }finally{
+              wasm.scopedAllocPop(scope);
+            }
           }/*
              else: historically not done, but maybe otherwise delete
              all db pages from storageForZClass(zName)?
@@ -17577,15 +17602,12 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
             }
           }
           if( s ){
+            /* Test zPath, not jzPath: s.jzClass is the db's name
+               even when zPath names its journal. */
             const key = s.keyPrefix+
-                  (cache.rxJournalSuffix.test(jzPath) ? "jrnl" : "1");
-            const res = s.storage.getItem(key) ? 0 : 1;
-            /* This res value looks completely backwards to me, and
-               is the opposite of the native kvvfs's impl, but it's
-               working, whereas reimplementing the native one
-               faithfully does not. Read the lib-level code of where
-               this is invoked, my expectation is that we set res to 0
-               for not-exists. */
+                  (cache.rxJournalSuffix.test(wasm.cstrToJs(zPath))
+                   ? "jrnl" : "1");
+            const res = s.storage.getItem(key) ? 1 : 0;
             //warn("access res",jzPath,res);
             wasm.poke32(pResOut, res);
           }else{
@@ -18026,7 +18048,10 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
      is not set.
 
      - "pages": An array holding the raw encoded db pages in their
-     proper order.
+     proper order: pages[N] holds db page N+1. A page which has no
+     record in the storage, e.g. a freelist page which SQLite never
+     needed to write, has a null entry. Such pages read as all
+     zeroes.
 
      Throws if this db is not opened.
 
@@ -18110,12 +18135,17 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
       }
     }
     if( opt.decodePages ) cache.memBufferFree(1);
-    /* Now sort the page numbers and move them into an array. In JS
-       property keys are always strings, so we have to coerce them to
-       numbers so we can get them sorted properly for the array. */
-    Object.keys(pages).map((v)=>+v).sort().forEach(
-      (v)=>rc.pages.push(pages[v])
-    );
+    /* Now move the pages into an array indexed by page number - 1.
+       Page records may have gaps, so leave a null entry for each
+       missing page, so that import() puts every page back at its
+       own page number. In JS property keys are always strings, so
+       we have to coerce them to numbers. */
+    for(const ndx of Object.keys(pages).map((v)=>+v)){
+      rc.pages[ndx-1] = pages[ndx];
+    }
+    for(let i = 0; i < rc.pages.length; ++i){
+      rc.pages[i] ??= null;
+    }
     return rc;
   }/* sqlite3_js_kvvfs_export */;
 
@@ -18189,10 +18219,14 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
       const s = store.storage;
       s.setItem(keyPrefix+'sz', exp.size);
       if( exp.journal ) s.setItem(keyPrefix+'jrnl', exp.journal);
-      if( exp.pages[0] instanceof Uint8Array ){
+      /* exp.pages[N] is db page N+1. Null entries are pages which
+         have no record, so skip them. */
+      const pgFirst = exp.pages.find((p)=>p);
+      if( pgFirst instanceof Uint8Array ){
         /* raw binary pages */
         //debug("pages",exp.pages);
         exp.pages.forEach((u,ndx)=>{
+          if( !u ) return;
           const n = u.length;
           if( 0 && cache.fixedPageSize !== n ){
             util.toss3(capi.SQLITE_RANGE,"Unexpected page size:", n);
@@ -18214,15 +18248,18 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
           //debug("(un)encoded page:",u,jenc);
           s.setItem(keyPrefix+(ndx+1), jenc);
         });
-      }else if( exp.pages[0] ){
+      }else if( pgFirst ){
         /* kvvfs-encoded pages */
-        exp.pages.forEach((v,ndx)=>s.setItem(keyPrefix+(ndx+1), v));
+        exp.pages.forEach((v,ndx)=>{
+          if( v ) s.setItem(keyPrefix+(ndx+1), v);
+        });
       }
       if( isNew ) installStorageAndJournal(store);
-    }catch{
+    }catch(e){
       if( !isNew ){
         try{sqlite3_js_kvvfs_clear(exp.name);}catch(ee){/*ignored*/}
       }
+      throw e;
     }finally{
       if( zEnc ) cache.memBufferFree(1);
     }
@@ -22227,7 +22264,7 @@ export default
     const s = sIMS.urlParams.get(key);
     //console.warn("sIMS.getPathArgument(",key,")",s);
     if( !s ) return s;
-    if( s.indexOf(':')>=0 || s.indexOf('//')>=0 ){
+    if( s.indexOf(':')>=0 || s.indexOf('//')>=0 || s.indexOf('\\')>=0 ){
       console.warn(
         "Rejecting path string",key,"because it does not look",
         "like a local path:",s

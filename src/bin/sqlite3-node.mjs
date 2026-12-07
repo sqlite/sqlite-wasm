@@ -29,7 +29,7 @@
 **
 ** SQLITE_VERSION "3.55.0"
 ** SQLITE_VERSION_NUMBER 3055000
-** SQLITE_SOURCE_ID "2026-11-27 14:15:20 6bf72f2ee6e211f05c26fdf558cc29a58f288bea53bbcc8e2c0b1328cf456d72"
+** SQLITE_SOURCE_ID "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985"
 **
 ** Emscripten SDK: 6.0.13
 */
@@ -4917,7 +4917,7 @@ Module.runSQLite3PostLoadInit = async function(
 **
 ** SQLITE_VERSION "3.55.0"
 ** SQLITE_VERSION_NUMBER 3055000
-** SQLITE_SOURCE_ID "2026-11-27 14:15:20 6bf72f2ee6e211f05c26fdf558cc29a58f288bea53bbcc8e2c0b1328cf456d72"
+** SQLITE_SOURCE_ID "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985"
 **
 ** Emscripten SDK: 6.0.13
 */
@@ -7165,7 +7165,7 @@ sqlite3ApiBootstrap.defaultConfig = Object.create(null);
 */
 sqlite3ApiBootstrap.sqlite3 = undefined;
 sqlite3ApiBootstrap.initializers.push(function(sqlite3){
-  sqlite3.version = {"libVersion": "3.55.0", "libVersionNumber": 3055000, "sourceId": "2026-11-27 14:15:20 6bf72f2ee6e211f05c26fdf558cc29a58f288bea53bbcc8e2c0b1328cf456d72","downloadVersion": 3550000,"scm":{ "sha3-256": "6bf72f2ee6e211f05c26fdf558cc29a58f288bea53bbcc8e2c0b1328cf456d72","branch": "trunk","tags": "","datetime": "2026-11-27T14:15:20.131Z"}};
+  sqlite3.version = {"libVersion": "3.55.0", "libVersionNumber": 3055000, "sourceId": "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985","downloadVersion": 3550000,"scm":{ "sha3-256": "c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985","branch": "trunk","tags": "release major-release version-3.55.0","datetime": "2026-12-07T14:18:39.794Z"}};
 });
 /**
   2022-07-08
@@ -13776,6 +13776,19 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
   util.disposers.db.push(__oo1NativeDisposerDB);
   util.disposers.stmt.push(__oo1NativeDisposerStmt);
 
+  /**
+     Helper for DB.transaction() and DB.savepoint(). If (sqlite3*)
+     dbPtr is truthy and not in autocommit mode, sqlite3_exec()'s the
+     given SQL code (rollback command(s)). See bugs:970ffc0748 for why
+     this exists.
+  */
+  const __tryToRollBack = (dbPtr, sql)=>{
+    if( dbPtr && !capi.sqlite3_get_autocommit(dbPtr) ){
+      try{ capi.sqlite3_exec(dbPtr, sql, null, null, null) }
+      catch(e){/*ignored - we're already propagating an exception*/}
+    }
+  };
+
   DB.prototype = {
     /** Returns true if this db handle is open, else false. */
     isOpen: function(){
@@ -14507,7 +14520,7 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
        rolls back or commits the transaction, depending on whether the
        callback throws. The callback is passed this db object as its
        only argument. On success, returns the result of the
-       callback. Throws on error.
+       callback. Throws or propagates an exception on error.
 
        Transactions may not be nested, so this will throw if it is
        called recursively. For nested transactions, use the
@@ -14536,7 +14549,7 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
         this.exec("COMMIT");
         return rc;
       }catch(e){
-        this.exec("ROLLBACK");
+        __tryToRollBack(this.pointer, "ROLLBACK");
         throw e;
       }
     },
@@ -14556,7 +14569,8 @@ sqlite3ApiBootstrap.initializers.push(function(sqlite3){
         this.exec("RELEASE oo1");
         return rc;
       }catch(e){
-        this.exec("ROLLBACK to SAVEPOINT oo1; RELEASE SAVEPOINT oo1");
+        __tryToRollBack(this.pointer,
+                        "ROLLBACK to SAVEPOINT oo1; RELEASE SAVEPOINT oo1");
         throw e;
       }
     },
@@ -16808,7 +16822,7 @@ export default
     const s = sIMS.urlParams.get(key);
     //console.warn("sIMS.getPathArgument(",key,")",s);
     if( !s ) return s;
-    if( s.indexOf(':')>=0 || s.indexOf('//')>=0 ){
+    if( s.indexOf(':')>=0 || s.indexOf('//')>=0 || s.indexOf('\\')>=0 ){
       console.warn(
         "Rejecting path string",key,"because it does not look",
         "like a local path:",s
