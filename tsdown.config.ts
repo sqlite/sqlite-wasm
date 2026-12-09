@@ -7,7 +7,7 @@ const tsdownConfig: UserConfig[] = [
     entry: {
       index: 'src/browser.ts',
       node: 'src/node.ts',
-      'sqlite3-worker1': 'src/bin/sqlite3-worker1.mjs',
+      'sqlite3-worker1': 'src/bin/sqlite3-worker1-bundler-friendly.mjs',
     },
     format: ['esm'],
     dts: false,
