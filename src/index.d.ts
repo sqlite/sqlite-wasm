@@ -226,6 +226,10 @@ export class PreparedStatement {
    * non-0 because this function is effectively a destructor and "destructors do
    * not throw." This function will throw if it is called while the statement is
    * in active use via a {@link Database#exec} callback.
+   *
+   * Since SQLite 3.55.0, native disposal via `capi.sqlite3_finalize()` also
+   * disconnects this OO1 object and shared wrappers. That low-level call
+   * bypasses this method's statement-locking checks.
    */
   finalize(): number | undefined;
 
@@ -1045,6 +1049,10 @@ export class Database {
    * Note that garbage collection of a db handle, if it happens at all, will
    * never trigger `close()`, so {@link onclose} handlers are not a reliable way
    * to implement close-time cleanup or maintenance of a db.
+   *
+   * Since SQLite 3.55.0, native disposal via `capi.sqlite3_close_v2()` also
+   * disconnects this OO1 object and shared wrappers, without calling `onclose`
+   * handlers. Calling `close()` after native disposal is a no-op.
    */
   close(): void; // ✓
 
@@ -3020,19 +3028,16 @@ export type WASM_API = {
    * Requires `n` to be one of:
    *
    * - Integer 8, 16, or 32.
-   * - A integer-type TypedArray constructor: `Int8Array`, `Int16Array`,
-   *   `Int32Array`, or their `Uint` counterparts.
+   * - An integer-type TypedArray constructor such as `Int32Array` or
+   *   `Uint32Array`, or a floating-point constructor (`Float32Array` or `Float64Array`).
    *
    * If `BigInt` support is enabled, it also accepts the value 64 or a
    * `BigInt64Array`/`BigUint64Array`, else it throws if passed 64 or one of
    * those constructors.
    *
-   * Returns an integer-based `TypedArray` view of the WASM heap memory buffer
-   * associated with the given block size. If passed an integer as the first
-   * argument and unsigned is truthy then the `"U"` (unsigned) variant of that
-   * view is returned, else the signed variant is returned. If passed a
-   * `TypedArray` value, the 2nd argument is ignored. Note that `Float32Array`
-   * and `Float64Array` views are not supported by this function.
+   * Returns a typed array view of the WASM heap. For an integer width, the
+   * view is unsigned by default. Pass `false` for a signed view. For a typed
+   * array constructor, the second argument is ignored.
    *
    * Be aware that growth of the heap may invalidate any references to this
    * heap, so do not hold a reference longer than needed and do not use a
@@ -3045,22 +3050,24 @@ export type WASM_API = {
    * Use of this function in client code is very rare. In practice, one of the
    * (faster) convenience forms is used.
    */
-  heapForSize(n: 8, unsigned: false | undefined): Int8Array;
-  heapForSize(n: 8, unsigned: true): Uint8Array;
+  heapForSize(n: 8, unsigned: false): Int8Array;
+  heapForSize(n: 8, unsigned?: true): Uint8Array;
   heapForSize(n: typeof Int8Array): Int8Array;
   heapForSize(n: typeof Uint8Array): Uint8Array;
-  heapForSize(n: 16, unsigned: false | undefined): Int16Array;
-  heapForSize(n: 16, unsigned: true): Uint16Array;
+  heapForSize(n: 16, unsigned: false): Int16Array;
+  heapForSize(n: 16, unsigned?: true): Uint16Array;
   heapForSize(n: typeof Int16Array): Int16Array;
   heapForSize(n: typeof Uint16Array): Uint16Array;
-  heapForSize(n: 32, unsigned: false | undefined): Int32Array;
-  heapForSize(n: 32, unsigned: true): Uint32Array;
+  heapForSize(n: 32, unsigned: false): Int32Array;
+  heapForSize(n: 32, unsigned?: true): Uint32Array;
   heapForSize(n: typeof Int32Array): Int32Array;
   heapForSize(n: typeof Uint32Array): Uint32Array;
-  heapForSize(n: 64, unsigned: false | undefined): BigInt64Array;
-  heapForSize(n: 64, unsigned: true): BigUint64Array;
-  heapForSize(n: typeof Int32Array): BigInt64Array;
-  heapForSize(n: typeof Uint32Array): BigUint64Array;
+  heapForSize(n: 64, unsigned: false): BigInt64Array;
+  heapForSize(n: 64, unsigned?: true): BigUint64Array;
+  heapForSize(n: typeof BigInt64Array): BigInt64Array;
+  heapForSize(n: typeof BigUint64Array): BigUint64Array;
+  heapForSize(n: typeof Float32Array): Float32Array;
+  heapForSize(n: typeof Float64Array): Float64Array;
 
   /** Faster convenience method to get a Int8Array view of the WASM heap. */
   heap8: () => Int8Array;
@@ -3085,6 +3092,12 @@ export type WASM_API = {
 
   /** Faster convenience method to get a BigUint64Array view of the WASM heap. */
   heap64u: () => BigUint64Array;
+
+  /** Returns a `Float32Array` view of the WASM heap. */
+  heap32f: () => Float32Array;
+
+  /** Returns a `Float64Array` view of the WASM heap. */
+  heap64f: () => Float64Array;
 
   /**
    * Fetches the `heapForSize()` for the given representation then writes the
@@ -3646,15 +3659,15 @@ export type WASM_API = {
    * Returns true if its value is a WASM pointer type. That is, it's a a 32-bit
    * integer greater than or equal to zero.
    *
-   * Sidebar: `isPtr()` is an alias for `isPtr32()`. If/when 64-bit WASM pointer
-   * support becomes widespread, it will become an alias for either `isPtr32()`
-   * or the as-yet-hypothetical `isPtr64()`, depending on a configuration
-   * option.
+   * In this 32-bit WASM build, `isPtr()` is an alias for `isPtr32()`.
    */
   isPtr: (v: unknown) => v is WasmPointer;
 
   /** See {@link WASM_API#isPtr} */
   isPtr32: (v: unknown) => v is WasmPointer;
+
+  /** Accepts nonnegative `bigint` values and numbers accepted by `isPtr32()`. */
+  isPtr64: (v: unknown) => v is bigint | WasmPointer;
 
   /** Size of a WASM pointer in bytes. */
   ptrSizeof: number;
@@ -4478,7 +4491,9 @@ export type CAPI = {
       /** SQLITE_LIMIT_SCHEMA: maximum number of schema objects (since 3.54). */
       | 13
       /** SQLITE_LIMIT_TRIGGER_STEPS: maximum statements per trigger (since 3.54). */
-      | 14,
+      | 14
+      /** SQLITE_LIMIT_CTES: maximum CTEs per statement (since 3.55.0). */
+      | 15,
     newVal: number,
   ) => number;
 
@@ -4658,7 +4673,7 @@ export type CAPI = {
   sqlite3_bind_blob: (
     stmt: StmtPtr,
     idx: number,
-    blob: WasmPointer | string | readonly string[] | Int8Array | Uint8Array | ArrayBuffer,
+    blob: WasmPointer | null | string | readonly string[] | Int8Array | Uint8Array | ArrayBuffer,
     n: number,
     dtor: DtorType,
   ) => Sqlite3Result;
@@ -4734,7 +4749,7 @@ export type CAPI = {
   sqlite3_bind_text: (
     stmt: StmtPtr,
     idx: number,
-    text: string | WasmPointer | readonly string[] | Int8Array | Uint8Array | ArrayBuffer,
+    text: string | WasmPointer | null | readonly string[] | Int8Array | Uint8Array | ArrayBuffer,
     n: number,
     dtor: DtorType,
   ) => Sqlite3Result;
@@ -5435,7 +5450,7 @@ export type CAPI = {
     ctx: WasmPointer,
     n: number,
     pAux: WasmPointer,
-    xDelete: (() => void) | WasmPointer,
+    xDelete: WasmPointer,
   ) => void;
 
   /**
@@ -8015,6 +8030,42 @@ export type CAPI = {
   sqlite3_js_db_uses_vfs: (db: DbPtr, vfsName: string, dbName: string) => boolean;
 
   /**
+   * Registers a callback for when the library finalizes the given non-0 WASM
+   * pointer. This lets JS code map state to native pointers and clean up that
+   * state regardless of how the native objects get finalized. `typeName` must
+   * identify the pointer's native type (`sqlite3*` or `sqlite3_stmt*`).
+   * The callback receives the pointer during native finalization, regardless
+   * of how it is finalized. WASM callbacks have signature `void(void*)`;
+   * JS functions are more efficient.
+   *
+   * Repeated registrations of the same callback reference for the same pointer
+   * are deduplicated; distinct callback references are all queued. In loops,
+   * user-defined SQL functions, or functions which may encounter the same
+   * pointer repeatedly, avoid function literals: each creates a distinct
+   * callback instance. Assign the callback to a symbol and reuse it instead.
+   *
+   * @example
+   * ```ts
+   * const cleanup = (ptr: WasmPointer) => state.delete(ptr);
+   * // Reuse this reference whenever registering cleanup for a pointer:
+   * sqlite3.capi.sqlite3_js_on_pointer_dispose('sqlite3*', ptr, cleanup);
+   * ```
+   *
+   * Callbacks run once on disposal, then the pointer's queue is cleared.
+   *
+   * Use the pointer as an opaque cleanup key. Do not finalize it again, step
+   * statements, fetch columns, or leave it unusable for other listeners.
+   * Callback exceptions are ignored but may be logged via `sqlite3.config.error()`.
+   *
+   * @since SQLite 3.55.0
+   */
+  sqlite3_js_on_pointer_dispose: (
+    typeName: 'sqlite3*' | 'sqlite3_stmt*',
+    ptr: WasmPointer,
+    callback: ((ptr: WasmPointer) => void) | WasmPointer,
+  ) => boolean | null | undefined;
+
+  /**
    * Calls a synchronous callback up to maxTimes total attempts. Retries when
    * it returns SQLITE_BUSY or throws SQLite3Error with that resultCode.
    * Returns any other result, propagates other errors, and throws SQLite3Error
@@ -8259,6 +8310,7 @@ export type CAPI = {
   SQLITE_DBCONFIG_ENABLE_ATTACH_CREATE: 1020;
   SQLITE_DBCONFIG_ENABLE_ATTACH_WRITE: 1021;
   SQLITE_DBCONFIG_ENABLE_COMMENTS: 1022;
+  /** @deprecated Since SQLite 3.55.0 this returns SQLITE_ERROR and leaves the output untouched. */
   SQLITE_DBCONFIG_FP_DIGITS: 1023;
   SQLITE_DBCONFIG_MAX: 1023;
   SQLITE_DBSTATUS_LOOKASIDE_USED: 0;
