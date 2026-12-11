@@ -124,6 +124,7 @@ projects.
 - [SAH pool with webpack](./demos/sahpool-webpack-demo)
 - [SAH pool with Parcel](./demos/sahpool-parcel-demo)
 - [SAH pool with Rsbuild](./demos/sahpool-rsbuild-demo)
+- [Cross-Origin Storage](./demos/cos-demo) ([live demo](https://sqlite.github.io/sqlite-wasm/))
 
 ## Projects using this package
 

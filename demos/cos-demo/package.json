@@ -1,0 +1,15 @@
+{
+  "name": "@sqlite.org/cos-demo",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@sqlite.org/sqlite-wasm": "file:../.."
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

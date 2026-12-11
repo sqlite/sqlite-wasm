@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Thomas Steiner
+# SPDX-License-Identifier: Apache-2.0
+
+# Publishes the Cross-Origin Storage demo (demos/cos-demo) to GitHub Pages. A
+# mirror at https://cos-wpt-alt.github.io/sqlite-wasm/ publishes the same build
+# from a second origin, which the demo needs to show a cross-origin cache hit.
+name: Pages
+
+permissions: {}
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build the COS demo
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Setup environment (node + install)
+        uses: ./.github/actions/node-setup
+
+      - name: Build the package
+        run: npm run build
+
+      - name: Build the demo
+        run: npm run build -w demos/cos-demo
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: demos/cos-demo/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # Needed by actions/deploy-pages to publish the artifact.
+      id-token: write # Needed by actions/deploy-pages to verify the deployment's source.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

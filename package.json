@@ -70,6 +70,7 @@
     "dev:sahpool-rsbuild": "npm run dev -w demos/sahpool-rsbuild-demo",
     "dev:main-thread": "npm run dev -w demos/main-thread-demo",
     "dev:in-worker": "npm run dev -w demos/in-worker-demo",
+    "dev:cos": "npm run dev -w demos/cos-demo",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "prepublishOnly": "npm run build && npm run format && npm run publint && npm run check-types",
