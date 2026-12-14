@@ -2,6 +2,13 @@
 
 SQLite Wasm conveniently wrapped as an ES Module.
 
+## Demo
+
+Try SQLite Wasm in your browser at <https://sqlite.github.io/sqlite-wasm/>: the demos cover the main
+thread, workers, OPFS, and kvvfs. The
+[Cross-Origin Storage demo](https://sqlite.github.io/sqlite-wasm/cos-demo/) shows a second site
+loading `sqlite3.wasm` from disk with no network request, in browsers with Cross-Origin Storage.
+
 ## Installation
 
 ```bash
@@ -115,7 +122,7 @@ projects.
 
 ## Examples
 
-Try the demos live at <https://sqlite.github.io/sqlite-wasm/>.
+The source of each demo, including bundler setups that are not on the demo site:
 
 - [Main thread](./demos/main-thread-demo)
 - [Worker](./demos/in-worker-demo)
