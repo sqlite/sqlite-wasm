@@ -1,6 +1,10 @@
 {
   "name": "@sqlite.org/in-worker-demo",
   "type": "module",
+  "demo": {
+    "title": "Worker",
+    "description": "Runs an in-memory database in a dedicated worker."
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

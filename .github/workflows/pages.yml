@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Thomas Steiner
 # SPDX-License-Identifier: Apache-2.0
 
-# Publishes the Cross-Origin Storage demo (demos/cos-demo) to GitHub Pages. A
-# mirror at https://cos-wpt-alt.github.io/sqlite-wasm/ publishes the same build
-# from a second origin, which the demo needs to show a cross-origin cache hit.
+# Publishes the demos to GitHub Pages: every demo whose package.json has a
+# `demo` entry, listed on a generated index page (see scripts/build-demos.ts). A
+# mirror at https://cos-wpt-alt.github.io/sqlite-wasm/ publishes the same site
+# from a second origin, which the Cross-Origin Storage demo needs to show a
+# cross-origin cache hit.
 name: Pages
 
 permissions: {}
@@ -23,7 +25,7 @@ defaults:
 
 jobs:
   build:
-    name: Build the COS demo
+    name: Build the demos
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -39,13 +41,13 @@ jobs:
       - name: Build the package
         run: npm run build
 
-      - name: Build the demo
-        run: npm run build -w demos/cos-demo
+      - name: Build the demos
+        run: npm run build:demos
 
       - name: Upload the Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: demos/cos-demo/dist
+          path: site
 
   deploy:
     name: Deploy to GitHub Pages

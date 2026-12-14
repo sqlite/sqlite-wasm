@@ -1,6 +1,10 @@
 {
   "name": "@sqlite.org/sahpool-demo",
   "type": "module",
+  "demo": {
+    "title": "OPFS SAH pool",
+    "description": "Stores the database in the origin private file system with the opfs-sahpool VFS, which needs no cross-origin isolation."
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

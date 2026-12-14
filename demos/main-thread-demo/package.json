@@ -1,6 +1,10 @@
 {
   "name": "@sqlite.org/main-thread-demo",
   "type": "module",
+  "demo": {
+    "title": "Main thread",
+    "description": "Runs an in-memory database on the main thread."
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

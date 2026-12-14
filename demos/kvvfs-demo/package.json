@@ -1,6 +1,10 @@
 {
   "name": "@sqlite.org/kvvfs-demo",
   "type": "module",
+  "demo": {
+    "title": "Key-value storage (kvvfs)",
+    "description": "Stores the database in sessionStorage with the kvvfs VFS."
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

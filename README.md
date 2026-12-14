@@ -115,6 +115,8 @@ projects.
 
 ## Examples
 
+Try the demos live at <https://sqlite.github.io/sqlite-wasm/>.
+
 - [Main thread](./demos/main-thread-demo)
 - [Worker](./demos/in-worker-demo)
 - [OPFS](./demos/opfs-demo)
@@ -124,7 +126,7 @@ projects.
 - [SAH pool with webpack](./demos/sahpool-webpack-demo)
 - [SAH pool with Parcel](./demos/sahpool-parcel-demo)
 - [SAH pool with Rsbuild](./demos/sahpool-rsbuild-demo)
-- [Cross-Origin Storage](./demos/cos-demo) ([live demo](https://sqlite.github.io/sqlite-wasm/))
+- [Cross-Origin Storage](./demos/cos-demo)
 
 ## Projects using this package
 

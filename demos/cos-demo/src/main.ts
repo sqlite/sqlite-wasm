@@ -4,12 +4,12 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 
 // Each origin links to the other one. COS shares a file across origins, so the
-// demo needs two of them.
+// demo needs two of them. Both serve the demo at the same path.
 const OTHER_ORIGIN: Record<string, string> = {
-  'https://sqlite.github.io': 'https://cos-wpt-alt.github.io/sqlite-wasm/',
-  'https://cos-wpt-alt.github.io': 'https://sqlite.github.io/sqlite-wasm/',
-  'http://localhost:5173': 'http://localhost:5174/',
-  'http://localhost:5174': 'http://localhost:5173/',
+  'https://sqlite.github.io': 'https://cos-wpt-alt.github.io',
+  'https://cos-wpt-alt.github.io': 'https://sqlite.github.io',
+  'http://localhost:5173': 'http://localhost:5174',
+  'http://localhost:5174': 'http://localhost:5173',
 };
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
@@ -52,11 +52,11 @@ const runDemo = async () => {
     );
   }
 
-  const other = OTHER_ORIGIN[location.origin];
-  if (hasCos && other) {
+  const otherOrigin = OTHER_ORIGIN[location.origin];
+  if (hasCos && otherOrigin) {
     const link = $('other') as HTMLAnchorElement;
-    link.href = other;
-    link.textContent = new URL(other).host;
+    link.href = otherOrigin + location.pathname;
+    link.textContent = new URL(otherOrigin).host;
     $('next').hidden = false;
   }
   $('install').hidden = hasCos;

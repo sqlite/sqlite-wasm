@@ -1,6 +1,10 @@
 {
   "name": "@sqlite.org/cos-demo",
   "type": "module",
+  "demo": {
+    "title": "Cross-Origin Storage",
+    "description": "Loads sqlite3.wasm through Cross-Origin Storage, so a second origin reads it from disk with no network request. Needs a browser with Cross-Origin Storage."
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
