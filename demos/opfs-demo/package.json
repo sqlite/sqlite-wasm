@@ -1,6 +1,11 @@
 {
   "name": "@sqlite.org/opfs-demo",
   "type": "module",
+  "demo": {
+    "title": "OPFS",
+    "description": "Stores the database in the origin private file system with the opfs VFS, from a worker.",
+    "crossOriginIsolated": true
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

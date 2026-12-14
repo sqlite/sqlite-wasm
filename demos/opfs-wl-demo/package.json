@@ -1,6 +1,11 @@
 {
   "name": "@sqlite.org/opfs-wl-demo",
   "type": "module",
+  "demo": {
+    "title": "OPFS with Web Locks",
+    "description": "Stores the database in the origin private file system with the opfs-wl VFS, which coordinates access through Web Locks.",
+    "crossOriginIsolated": true
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

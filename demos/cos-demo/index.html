@@ -1,0 +1,73 @@
+<!--
+SPDX-FileCopyrightText: 2026 Thomas Steiner
+SPDX-License-Identifier: Apache-2.0
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SQLite Wasm with Cross-Origin Storage</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        max-width: 42rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.25rem 1rem;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0;
+      }
+      .hit {
+        color: light-dark(#116329, #3fb950);
+      }
+      .miss {
+        color: light-dark(#9a6700, #d29922);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SQLite Wasm with Cross-Origin Storage</h1>
+    <p>
+      SQLite Wasm loads <code>sqlite3.wasm</code> through
+      <a href="https://github.com/WICG/cross-origin-storage">Cross-Origin Storage</a> (COS) when the
+      browser supports it. COS keys files by their SHA-256 hash, so a site that needs the same
+      <code>sqlite3.wasm</code> another site already downloaded reads it from disk and skips the
+      network.
+    </p>
+    <dl id="status">
+      <dt>COS available</dt>
+      <dd id="cos">…</dd>
+      <dt><code>sqlite3.wasm</code></dt>
+      <dd id="source">…</dd>
+      <dt>Startup time</dt>
+      <dd id="time">…</dd>
+      <dt>SQLite version</dt>
+      <dd id="version">…</dd>
+    </dl>
+    <p id="next" hidden>
+      Now open <a id="other"></a> on another origin. It loads the same <code>sqlite3.wasm</code>,
+      this time from COS.
+    </p>
+    <p id="install" hidden>
+      To try it, install the
+      <a href="https://github.com/web-ai-community/cross-origin-storage-extension"
+        >Cross-Origin Storage extension</a
+      >
+      and reload this page.
+    </p>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

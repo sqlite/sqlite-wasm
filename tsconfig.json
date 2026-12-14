@@ -17,5 +17,5 @@
     "allowImportingTsExtensions": true,
     "module": "esnext"
   },
-  "include": ["tsdown.config.ts", "oxfmt.config.ts", "src"]
+  "include": ["tsdown.config.ts", "oxfmt.config.ts", "scripts", "src"]
 }
