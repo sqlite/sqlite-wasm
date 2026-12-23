@@ -2,6 +2,58 @@ import { expect, test } from 'vitest';
 import sqlite3InitModule from '../node';
 import type { SqlValue } from '../index';
 
+test('returns counts, sizes and values as plain numbers', async () => {
+  const { capi, oo1, wasm } = await sqlite3InitModule();
+  const db = new oo1.DB(':memory:');
+  const stmt = db.prepare("SELECT printf('%050d', 1), $param");
+
+  try {
+    db.exec('CREATE TABLE t(a)');
+    db.exec(
+      'INSERT INTO t WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x<42) SELECT x FROM c',
+    );
+
+    // `npm run check-types` rejects comparing a `Sqlite3Result` with a literal
+    // which is no result code, so these also check the declared return types.
+    expect(db.changes() === 42).toBe(true);
+    expect(db.openStatementCount() === 1).toBe(true);
+    expect(capi.sqlite3_bind_parameter_index(stmt, '$param') === 1).toBe(true);
+
+    stmt.step();
+    const value = capi.sqlite3_column_value(stmt, 0);
+    expect(capi.sqlite3_value_bytes(value) === 50).toBe(true);
+
+    const ptr = wasm.alloc(8);
+    try {
+      wasm.poke32(ptr, 123456);
+      expect(wasm.peek32(ptr) === 123456).toBe(true);
+      expect(wasm.peek(ptr, 'i32') === 123456).toBe(true);
+      wasm.poke64(ptr, 2n ** 60n);
+      const int64: bigint = wasm.peek(ptr, 'i64');
+      expect(int64).toBe(2n ** 60n);
+      const size: number = wasm.sizeofIR('i32');
+      const ptrSize: number = wasm.sizeofIR('*');
+      expect([size, ptrSize]).toEqual([4, 4]);
+    } finally {
+      wasm.dealloc(ptr);
+    }
+
+    const ppSession = wasm.allocPtr(1);
+    try {
+      expect(capi.sqlite3session_create(db, 'main', ppSession)).toBe(capi.SQLITE_OK);
+      const session = wasm.peekPtr(ppSession);
+      const memoryUsed: bigint = capi.sqlite3session_memory_used(session);
+      expect(typeof memoryUsed).toBe('bigint');
+      capi.sqlite3session_delete(session);
+    } finally {
+      wasm.dealloc(ppSession);
+    }
+  } finally {
+    stmt.finalize();
+    db.close();
+  }
+});
+
 test('Node.js build sanity check', async () => {
   const sqlite3 = await sqlite3InitModule();
 
