@@ -33,6 +33,23 @@ test('Node.js build sanity check', async () => {
     expect(rows[0]).toEqual({ id: 1, name: 'Alice' });
     expect(rows[1]).toEqual({ id: 2, name: 'Bob' });
 
+    // An explicit rowMode without callback and returnValue returns the rows
+    const sql = 'SELECT id, name FROM test ORDER BY id';
+    const objects: Record<string, SqlValue>[] = db.exec(sql, { rowMode: 'object' });
+    expect(objects[0].name).toBe('Alice');
+    const arrays: SqlValue[][] = db.exec({ sql, rowMode: 'array' });
+    expect(arrays[1]).toEqual([2, 'Bob']);
+    const names: SqlValue[] = db.exec(sql, { rowMode: '$name' });
+    expect(names).toEqual(['Alice', 'Bob']);
+    const ids: SqlValue[] = db.exec({ sql, rowMode: 0 });
+    expect(ids).toEqual([1, 2]);
+
+    // ... else the database is returned
+    const self: typeof db = db.exec(sql, { rowMode: 'object', callback: (row) => void row.name });
+    expect(self).toBe(db);
+    expect(db.exec(sql, { rowMode: 'object', returnValue: 'this' }).isOpen()).toBe(true);
+    expect(db.exec(sql).isOpen()).toBe(true);
+
     // 5. Delete data
     db.exec('DELETE FROM test WHERE id = 1');
     const rowsAfterDelete = db.selectArrays('SELECT count(*) FROM test');
