@@ -1064,7 +1064,7 @@ export class Database {
    * does not have `BigInt` support enabled.
    */
   changes(total: boolean, sixtyFour: true): bigint;
-  changes(total?: boolean, sixtyFour?: false): Sqlite3Result;
+  changes(total?: boolean, sixtyFour?: false): number;
 
   /**
    * Returns the filename associated with the given database name. Defaults to
@@ -1207,7 +1207,7 @@ export class Database {
    * prepared via {@link Database#prepare} are counted, and not handles prepared
    * using `capi.sqlite3_prepare_v3()` (or equivalent).
    */
-  openStatementCount(): Sqlite3Result;
+  openStatementCount(): number;
 
   /**
    * Starts a transaction, calls the given `callback`, and then either rolls
@@ -1273,13 +1273,13 @@ export class JsStorageDb extends Database {
   constructor(mode: 'local' | 'session');
 
   /** Returns an _estimate_ of how many bytes of storage are used by the kvvfs. */
-  storageSize(): Sqlite3Result;
+  storageSize(): number;
 
   /**
    * Clears all kvvfs-owned state and returns the number of records it deleted
    * (one record per database page).
    */
-  clearStorage(): Sqlite3Result;
+  clearStorage(): number;
 }
 
 export type KvvfsNamespace = {
@@ -1290,7 +1290,7 @@ export type KvvfsNamespace = {
   exists: (which: string) => boolean;
 
   /** Returns an estimate of how many bytes of storage are used by kvvfs. */
-  estimateSize: (which?: string) => Sqlite3Result;
+  estimateSize: (which?: string) => number;
 
   /** Removes the given kvvfs-backed database. */
   unlink: (which: string) => void;
@@ -1425,14 +1425,14 @@ export type SAHPoolUtil = {
    * The default capacity is only large enough for one or two databases and
    * their associated temp files.
    */
-  getCapacity: () => Sqlite3Result;
+  getCapacity: () => number;
 
   /**
    * Returns the number of files from the pool currently allocated to VFS slots.
    *
    * This is not the same as the files being "opened".
    */
-  getFileCount: () => Sqlite3Result;
+  getFileCount: () => number;
 
   /**
    * Returns an array of the names of the files currently allocated to VFS
@@ -2018,8 +2018,8 @@ export class sqlite3_vfs extends SQLiteStruct {
   xDlError: (vfsPtr: WasmPointer, nByte: number, zErrMsg: WasmPointer) => void;
   xDlSym: (vfsPtr: WasmPointer, pHandle: WasmPointer, zSymbol: WasmPointer) => WasmPointer;
   xDlClose: (vfsPtr: WasmPointer, pHandle: WasmPointer) => void;
-  xRandomness: (vfsPtr: WasmPointer, nByte: number, zOut: WasmPointer) => Sqlite3Result;
-  xSleep: (vfsPtr: WasmPointer, microseconds: number) => Sqlite3Result;
+  xRandomness: (vfsPtr: WasmPointer, nByte: number, zOut: WasmPointer) => number;
+  xSleep: (vfsPtr: WasmPointer, microseconds: number) => number;
   xCurrentTime: (vfsPtr: WasmPointer, pTimeOut: WasmPointer) => Sqlite3Result;
   xGetLastError: (vfsPtr: WasmPointer, nBuf: number, zBuf: WasmPointer) => void;
   xCurrentTimeInt64: (vfsPtr: WasmPointer, pTimeOut: WasmPointer) => Sqlite3Result;
@@ -2042,8 +2042,8 @@ export class sqlite3_io_methods extends SQLiteStruct {
   xUnlock: (file: WasmPointer, lockType: number) => Sqlite3Result;
   xCheckReservedLock: (file: WasmPointer, pResOut: WasmPointer) => Sqlite3Result;
   xFileControl: (file: WasmPointer, op: number, pArg: WasmPointer) => Sqlite3Result;
-  xSectorSize: (file: WasmPointer) => Sqlite3Result;
-  xDeviceCharacteristics: (file: WasmPointer) => Sqlite3Result;
+  xSectorSize: (file: WasmPointer) => number;
+  xDeviceCharacteristics: (file: WasmPointer) => number;
   xShmMap: (
     file: WasmPointer,
     iPg: number,
@@ -2130,7 +2130,7 @@ export class sqlite3_module extends SQLiteStruct {
     argv: WasmPointer,
   ) => Sqlite3Result;
   xNext: (pCursor: WasmPointer) => Sqlite3Result;
-  xEof: (pCursor: WasmPointer) => Sqlite3Result;
+  xEof: (pCursor: WasmPointer) => number;
   xColumn: (pCursor: WasmPointer, pContext: WasmPointer, i: number) => Sqlite3Result;
   xRowid: (pCursor: WasmPointer, pRowid: WasmPointer) => Sqlite3Result;
   xUpdate: (
@@ -2149,12 +2149,12 @@ export class sqlite3_module extends SQLiteStruct {
     zName: WasmPointer,
     pxFunc: WasmPointer,
     ppArg: WasmPointer,
-  ) => Sqlite3Result;
+  ) => number;
   xRename: (pVtab: WasmPointer, zNew: WasmPointer) => Sqlite3Result;
   xSavepoint: (pVtab: WasmPointer, iSavepoint: number) => Sqlite3Result;
   xRelease: (pVtab: WasmPointer, iSavepoint: number) => Sqlite3Result;
   xRollbackTo: (pVtab: WasmPointer, iSavepoint: number) => Sqlite3Result;
-  xShadowName: (tableName: WasmPointer) => Sqlite3Result;
+  xShadowName: (tableName: WasmPointer) => number;
 }
 
 export class sqlite3_index_constraint extends SQLiteStruct {
@@ -2724,16 +2724,17 @@ export type WASM_API = {
 
   /**
    * For the given IR-like string in the set ('i8', 'i16', 'i32', 'f32',
-   * 'float', 'i64', 'f64', 'double', '_'), or any string value ending in '_',
+   * 'float', 'i64', 'f64', 'double', '*'), or any string value ending in '*',
    * returns the sizeof for that value (wasm.ptrSizeof in the latter case). For
    * any other value, it returns the undefined value.
    *
    * Some allocation routines use this enable callers to pass them an IR value
    * instead of an integer.
    */
-  sizeofIR: (
-    irStr: 'i8' | 'i16' | 'i32' | 'f32' | 'float' | 'i64' | 'f64' | 'double' | '_' | string,
-  ) => Sqlite3Result;
+  sizeofIR(
+    irStr: 'i8' | 'i16' | 'i32' | 'f32' | 'float' | 'i64' | 'f64' | 'double' | `${string}*`,
+  ): number;
+  sizeofIR(irStr: string): number | undefined;
 
   /* --------------------------------------------------------------------------
    * "Scoped" Allocation Management
@@ -2994,23 +2995,25 @@ export type WASM_API = {
    * If the 2nd argument ends with `"*"` then the pointer-sized representation
    * is always used (currently always 32 bits).
    */
-  peek(addr: WasmPointer, representation?: string): Sqlite3Result;
+  peek(addr: WasmPointer, representation: 'i64'): bigint;
+  peek(addrs: WasmPointer[], representation: 'i64'): bigint[];
+  peek(addr: WasmPointer, representation?: string): number;
   peek(addrs: WasmPointer[], representation?: string): number[];
 
   /**
    * Equivalent to `peek(X,'*')`. Most frequently used for fetching output
    * pointer values.
    */
-  peekPtr: (addr: WasmPointer) => Sqlite3Result;
+  peekPtr: (addr: WasmPointer) => WasmPointer;
 
   /** Equivalent to peek(X,'i8') */
-  peek8: (addr: WasmPointer) => Sqlite3Result;
+  peek8: (addr: WasmPointer) => number;
 
   /** Equivalent to peek(X,'i16') */
-  peek16: (addr: WasmPointer) => Sqlite3Result;
+  peek16: (addr: WasmPointer) => number;
 
   /** Equivalent to peek(X,'i32') */
-  peek32: (addr: WasmPointer) => Sqlite3Result;
+  peek32: (addr: WasmPointer) => number;
 
   /**
    * Equivalent to peek(X,'i64'). Will throw if the environment is not
@@ -3019,10 +3022,10 @@ export type WASM_API = {
   peek64: (addr: WasmPointer) => bigint;
 
   /** Equivalent to peek(X,'f32') */
-  peek32f: (addr: WasmPointer) => Sqlite3Result;
+  peek32f: (addr: WasmPointer) => number;
 
   /** Equivalent to peek(X,'f64') */
-  peek64f: (addr: WasmPointer) => Sqlite3Result;
+  peek64f: (addr: WasmPointer) => number;
 
   /**
    * Requires `n` to be one of:
@@ -3196,7 +3199,7 @@ export type WASM_API = {
    * copy partial multibyte characters this way, and converting such strings
    * back to JS strings will have undefined results.
    */
-  cstrncpy: (tgtPtr: WasmPointer, srcPtr: WasmPointer, n: number) => Sqlite3Result;
+  cstrncpy: (tgtPtr: WasmPointer, srcPtr: WasmPointer, n: number) => number;
 
   /**
    * Forewarning: this API is somewhat complicated and is, in practice, never
@@ -3234,7 +3237,7 @@ export type WASM_API = {
     offset?: number,
     maxBytes?: number,
     addNul?: boolean,
-  ) => Sqlite3Result;
+  ) => number;
 
   /**
    * Given a JS string, this function returns its UTF-8 length in bytes. Returns
@@ -3780,7 +3783,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/compileoption_get.html
    */
-  sqlite3_compileoption_used: (optName: string) => Sqlite3Result;
+  sqlite3_compileoption_used: (optName: string) => number;
 
   /**
    * Destructor for the `sqlite3` object.
@@ -3828,7 +3831,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/initialize.html
    */
-  sqlite3_initialize: () => Sqlite3Result;
+  sqlite3_initialize: () => void;
 
   /**
    * Deallocates any resources that were allocated by `sqlite3_initialize()`.
@@ -3839,7 +3842,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/initialize.html
    */
-  sqlite3_shutdown: () => Sqlite3Result;
+  sqlite3_shutdown: () => void;
 
   /**
    * The sqlite3_interrupt(D) interface will cause any pending database
@@ -4360,7 +4363,7 @@ export type CAPI = {
     uri: string | WasmPointer,
     param: string | WasmPointer,
     dflt: number,
-  ) => Sqlite3Result;
+  ) => number;
 
   /**
    * Converts the value of `paramName` into a 64-bit signed integer and returns
@@ -4457,7 +4460,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/errcode.html
    */
-  sqlite3_error_offset: (db: DbPtr) => Sqlite3Result;
+  sqlite3_error_offset: (db: DbPtr) => number;
 
   /**
    * This interface allows the size of various constructs to be limited on a
@@ -4812,7 +4815,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/bind_parameter_index.html
    */
-  sqlite3_bind_parameter_index: (stmt: StmtPtr, name: string | WasmPointer) => Sqlite3Result;
+  sqlite3_bind_parameter_index: (stmt: StmtPtr, name: string | WasmPointer) => number;
 
   /**
    * The sqlite3_bind_parameter_name(P,N) interface returns the name of the N-th
@@ -5193,7 +5196,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/value_blob.html
    */
-  sqlite3_value_double: (sqliteValue: WasmPointer) => Sqlite3Result;
+  sqlite3_value_double: (sqliteValue: WasmPointer) => number;
 
   /**
    * Extract a `INTEGER` value from a protected `sqlite3_value` object.
@@ -5204,7 +5207,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/value_blob.html
    */
-  sqlite3_value_int: (sqliteValue: WasmPointer) => Sqlite3Result;
+  sqlite3_value_int: (sqliteValue: WasmPointer) => number;
 
   /**
    * Extract a 64-bit `INTEGER` value from a protected `sqlite3_value` object.
@@ -5254,7 +5257,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/value_blob.html
    */
-  sqlite3_value_bytes: (sqliteValue: WasmPointer) => Sqlite3Result;
+  sqlite3_value_bytes: (sqliteValue: WasmPointer) => number;
 
   /**
    * Get the default datatype of the value from a protected `sqlite3_value`
@@ -5266,7 +5269,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/value_blob.html
    */
-  sqlite3_value_type: (sqliteValue: WasmPointer) => Sqlite3Result;
+  sqlite3_value_type: (sqliteValue: WasmPointer) => number;
 
   /**
    * Get the best numeric datatype of the value from a protected `sqlite3_value`
@@ -5278,7 +5281,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/value_blob.html
    */
-  sqlite3_value_numeric_type: (sqliteValue: WasmPointer) => Sqlite3Result;
+  sqlite3_value_numeric_type: (sqliteValue: WasmPointer) => number;
 
   /**
    * Within the `xUpdate` method of a virtual table, the
@@ -5296,7 +5299,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/value_blob.html
    */
-  sqlite3_value_nochange: (sqliteValue: WasmPointer) => Sqlite3Result;
+  sqlite3_value_nochange: (sqliteValue: WasmPointer) => number;
 
   /**
    * Returns non-zero if the value `sqliteValue` originated from one of the
@@ -5310,7 +5313,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/value_blob.html
    */
-  sqlite3_value_frombind: (sqliteValue: WasmPointer) => Sqlite3Result;
+  sqlite3_value_frombind: (sqliteValue: WasmPointer) => number;
 
   /**
    * Returns the subtype for an application-defined SQL function argument
@@ -5325,7 +5328,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/value_subtype.html
    */
-  sqlite3_value_subtype: (sqliteValue: WasmPointer) => Sqlite3Result;
+  sqlite3_value_subtype: (sqliteValue: WasmPointer) => number;
 
   /**
    * Makes a copy of the `sqlite3_value` object `sqliteValue` and returns a
@@ -6010,7 +6013,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/cancel_auto_extension.html
    */
-  sqlite3_cancel_auto_extension: (xEntryPoint: WasmPointer) => Sqlite3Result;
+  sqlite3_cancel_auto_extension: (xEntryPoint: WasmPointer) => number;
 
   /**
    * Reset Automatic Extension Loading
@@ -6244,7 +6247,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/keyword_count.html
    */
-  sqlite3_keyword_count: () => Sqlite3Result;
+  sqlite3_keyword_count: () => number;
 
   /**
    * Finds the `i`-th keyword and makes `*pOut` point to that keyword expressed
@@ -6273,7 +6276,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/keyword_count.html
    */
-  sqlite3_keyword_check: (name: string | WasmPointer, n: number) => Sqlite3Result;
+  sqlite3_keyword_check: (name: string | WasmPointer, n: number) => number;
 
   /**
    * Used to retrieve runtime status information about the performance of
@@ -6427,7 +6430,7 @@ export type CAPI = {
       | CAPI['SQLITE_STMTSTATUS_FILTER_HIT']
       | CAPI['SQLITE_STMTSTATUS_MEMUSED'],
     resetFlag: number,
-  ) => Sqlite3Result;
+  ) => number;
 
   /**
    * Compare the contents of two buffers containing UTF-8 strings in a
@@ -6440,7 +6443,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/stricmp.html
    */
-  sqlite3_stricmp: (str1: string | WasmPointer, str2: string | WasmPointer) => Sqlite3Result;
+  sqlite3_stricmp: (str1: string | WasmPointer, str2: string | WasmPointer) => number;
 
   /**
    * Compare the contents of two buffers containing UTF-8 strings in a
@@ -6453,11 +6456,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/stricmp.html
    */
-  sqlite3_strnicmp: (
-    str1: string | WasmPointer,
-    str2: string | WasmPointer,
-    n: number,
-  ) => Sqlite3Result;
+  sqlite3_strnicmp: (str1: string | WasmPointer, str2: string | WasmPointer, n: number) => number;
 
   /**
    * Returns zero if and only if string `str` matches the `GLOB` pattern `glob`.
@@ -6471,7 +6470,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/strglob.html
    */
-  sqlite3_strglob: (glob: string | WasmPointer, str: string | WasmPointer) => Sqlite3Result;
+  sqlite3_strglob: (glob: string | WasmPointer, str: string | WasmPointer) => number;
 
   /**
    * Returns zero if and only if string `str` matches the `LIKE` pattern
@@ -6491,7 +6490,7 @@ export type CAPI = {
     likePat: string | WasmPointer,
     str: string | WasmPointer,
     esc: number,
-  ) => Sqlite3Result;
+  ) => number;
 
   /**
    * Configures a virtual table from its xCreate() or xConnect() callback.
@@ -6550,7 +6549,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/vtab_nochange.html
    */
-  sqlite3_vtab_nochange: (ctx: WasmPointer) => Sqlite3Result;
+  sqlite3_vtab_nochange: (ctx: WasmPointer) => number;
 
   /**
    * Determine The Collation For a Virtual Table Constraint
@@ -6584,7 +6583,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/vtab_distinct.html
    */
-  sqlite3_vtab_distinct: (indexInfo: sqlite3_index_info | WasmPointer) => Sqlite3Result;
+  sqlite3_vtab_distinct: (indexInfo: sqlite3_index_info | WasmPointer) => number;
 
   /**
    * Identify and handle `IN` constraints in `xBestIndex`.
@@ -6603,7 +6602,7 @@ export type CAPI = {
     indexInfo: sqlite3_index_info | WasmPointer,
     iCons: number,
     bhandle: number,
-  ) => Sqlite3Result;
+  ) => number;
 
   /**
    * Find all elements on the right-hand side of an IN constraint.
@@ -6740,7 +6739,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/preupdate_hook.html
    */
-  sqlite3_preupdate_count: (db: DbPtr) => Sqlite3Result;
+  sqlite3_preupdate_count: (db: DbPtr) => number;
 
   /**
    * Returns 0 if the pre-update callback was invoked as a result of a direct
@@ -6754,7 +6753,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/preupdate_hook.html
    */
-  sqlite3_preupdate_depth: (db: DbPtr) => Sqlite3Result;
+  sqlite3_preupdate_depth: (db: DbPtr) => number;
 
   /**
    * Writes into `sqlValue` a pointer to a protected `sqlite3_value` that
@@ -6800,7 +6799,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/preupdate_hook.html
    */
-  sqlite3_preupdate_blobwrite: (db: DbPtr) => Sqlite3Result;
+  sqlite3_preupdate_blobwrite: (db: DbPtr) => number;
 
   /**
    * Returns a pointer to memory that is a serialization of the `schema`
@@ -6897,7 +6896,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/session/sqlite3session_delete.html
    */
-  sqlite3session_delete: (pSession: WasmPointer) => Sqlite3Result;
+  sqlite3session_delete: (pSession: WasmPointer) => void;
 
   /**
    * This method is used to configure a session object after it has been
@@ -6923,7 +6922,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/session/sqlite3session_enable.html
    */
-  sqlite3session_enable: (pSession: WasmPointer, bEnable: number) => Sqlite3Result;
+  sqlite3session_enable: (pSession: WasmPointer, bEnable: number) => number;
 
   /**
    * Set Or Clear the Indirect Change Flag
@@ -6952,7 +6951,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/session/sqlite3session_indirect.html
    */
-  sqlite3session_indirect: (pSession: WasmPointer, bIndirect: number) => Sqlite3Result;
+  sqlite3session_indirect: (pSession: WasmPointer, bIndirect: number) => number;
 
   /**
    * Attach A Table To A Session Object
@@ -7039,7 +7038,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/session/sqlite3session_changeset_size.html
    */
-  sqlite3session_changeset_size: (pSession: WasmPointer) => Sqlite3Result;
+  sqlite3session_changeset_size: (pSession: WasmPointer) => bigint;
 
   /**
    * Load The Difference Between Tables Into A Session
@@ -7114,7 +7113,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/session/sqlite3session_isempty.html
    */
-  sqlite3session_isempty: (pSession: WasmPointer) => Sqlite3Result;
+  sqlite3session_isempty: (pSession: WasmPointer) => number;
 
   /**
    * Query for the amount of heap memory used by a session object.
@@ -7128,7 +7127,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/session/sqlite3session_memory_used.html
    */
-  sqlite3session_memory_used: (pSession: WasmPointer) => Sqlite3Result;
+  sqlite3session_memory_used: (pSession: WasmPointer) => bigint;
 
   /**
    * Create an iterator used to iterate through the contents of a changeset. If
@@ -7512,7 +7511,7 @@ export type CAPI = {
    *
    * See https://www.sqlite.org/c3ref/changegroup_delete.html
    */
-  sqlite3changegroup_delete: (changeGrp: WasmPointer) => Sqlite3Result;
+  sqlite3changegroup_delete: (changeGrp: WasmPointer) => void;
 
   /**
    * Apply a changeset or patchset to a database. This function attempts to
@@ -8140,7 +8139,7 @@ export type CAPI = {
   sqlite3_js_kvvfs_clear: (which?: string) => void;
 
   /** Returns an estimate of how many bytes of storage are used by kvvfs. */
-  sqlite3_js_kvvfs_size: (which?: string) => Sqlite3Result;
+  sqlite3_js_kvvfs_size: (which?: string) => number;
 
   /**
    * If the current environment supports the POSIX file APIs, this routine
