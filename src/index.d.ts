@@ -545,6 +545,15 @@ export type ExecReturnThisOptions = {
   returnValue?: 'this';
 };
 
+/**
+ * If neither `callback` nor `returnValue` is set but `rowMode` is, `exec()`
+ * returns the result rows instead of the database.
+ */
+export type ExecReturnRowsByDefaultOptions = {
+  callback?: undefined;
+  returnValue?: undefined;
+};
+
 export type ExecReturnResultRowsOptions = {
   returnValue: 'resultRows';
 };
@@ -856,6 +865,39 @@ export class Database {
    * is due to a limitation in TypeScript's type system which does not allow
    * restrictions on `string` types.
    */
+  exec(
+    sql: FlexibleString,
+    opts: ExecBaseOptions &
+      ExecRowModeArrayOptions &
+      ExecReturnRowsByDefaultOptions & { sql?: undefined } & { rowMode: 'array' },
+  ): SqlValue[][];
+  exec(
+    opts: ExecBaseOptions &
+      ExecRowModeArrayOptions &
+      ExecReturnRowsByDefaultOptions & { sql: FlexibleString } & { rowMode: 'array' },
+  ): SqlValue[][];
+  exec(
+    sql: FlexibleString,
+    opts: ExecBaseOptions &
+      ExecRowModeObjectOptions &
+      ExecReturnRowsByDefaultOptions & { sql?: undefined },
+  ): Record<string, SqlValue>[];
+  exec(
+    opts: ExecBaseOptions &
+      ExecRowModeObjectOptions &
+      ExecReturnRowsByDefaultOptions & { sql: FlexibleString },
+  ): Record<string, SqlValue>[];
+  exec(
+    sql: FlexibleString,
+    opts: ExecBaseOptions &
+      ExecRowModeScalarOptions &
+      ExecReturnRowsByDefaultOptions & { sql?: undefined } & { rowMode: number | `$${string}` },
+  ): SqlValue[];
+  exec(
+    opts: ExecBaseOptions &
+      ExecRowModeScalarOptions &
+      ExecReturnRowsByDefaultOptions & { sql: FlexibleString } & { rowMode: number | `$${string}` },
+  ): SqlValue[];
   exec(
     sql: FlexibleString,
     opts?: (ExecBaseOptions & ExecRowModeArrayOptions & ExecReturnThisOptions) & {
