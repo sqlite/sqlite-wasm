@@ -148,3 +148,79 @@ test('Node.js build sanity check', async () => {
     expect(db.isOpen()).toBe(false);
   }
 });
+
+test('implements a virtual table with vtab.setupModule()', async () => {
+  const { capi, oo1, vtab } = await sqlite3InitModule();
+  const db = new oo1.DB(':memory:');
+  const rowids = new Map<number, number>();
+  const last = 3;
+
+  const module = vtab.setupModule({
+    catchExceptions: true,
+    methods: {
+      xCreate: (pDb, _pAux, _argc, _argv, ppVtab) => {
+        let rc = 0;
+        rc = capi.sqlite3_declare_vtab(pDb, 'CREATE TABLE x(value)');
+        if (rc === capi.SQLITE_OK) vtab.xVtab.create(ppVtab);
+        return rc;
+      },
+      xConnect: true,
+      xDisconnect: (pVtab) => {
+        vtab.xVtab.unget(pVtab)?.dispose();
+        return 0;
+      },
+      xDestroy: true,
+      xBestIndex: (_pVtab, pIdxInfo) => {
+        const info = vtab.xIndexInfo(pIdxInfo);
+        const constraint = info.nthConstraint(0);
+        const usage = info.nthConstraintUsage(0);
+        if (constraint && usage && constraint.$op === capi.SQLITE_INDEX_CONSTRAINT_EQ) {
+          usage.$argvIndex = 1;
+          info.$idxNum = 1;
+        }
+        info.$estimatedCost = 10;
+        info.dispose();
+        return 0;
+      },
+      xOpen: (_pVtab, ppCursor) => {
+        rowids.set(vtab.xCursor.create(ppCursor).pointer, 1);
+        return 0;
+      },
+      xClose: (pCursor) => {
+        rowids.delete(pCursor);
+        vtab.xCursor.dispose(pCursor);
+        return 0;
+      },
+      xFilter: (pCursor, idxNum, _idxStr, argc, argv) => {
+        const [first] = capi.sqlite3_values_to_js(argc, argv, true);
+        rowids.set(pCursor, idxNum === 1 ? Number(first) : 1);
+        return 0;
+      },
+      xNext: (pCursor) => {
+        rowids.set(pCursor, rowids.get(pCursor)! + 1);
+        return 0;
+      },
+      xEof: (pCursor) => (rowids.get(pCursor)! > last ? 1 : 0),
+      xColumn: (pCursor, pContext) => {
+        capi.sqlite3_result_int(pContext, rowids.get(pCursor)!);
+        return 0;
+      },
+      xRowid: (pCursor, pRowid) => {
+        vtab.xRowid(pRowid, rowids.get(pCursor)!);
+        return 0;
+      },
+    },
+  });
+
+  try {
+    expect(module).toBeInstanceOf(capi.sqlite3_module);
+    expect(module.$iVersion).toBe(1);
+    db.checkRc(capi.sqlite3_create_module(db, 'counter', module, 0));
+    db.exec('CREATE VIRTUAL TABLE c USING counter');
+    expect(db.selectValues('SELECT value FROM c')).toEqual([1, 2, 3]);
+    expect(db.selectValues('SELECT value FROM c WHERE value = 2')).toEqual([2]);
+  } finally {
+    db.close();
+    module.dispose();
+  }
+});

@@ -1777,7 +1777,7 @@ type Worker1PromiserFactory = {
 };
 
 export type StructPtrMapper<T> = {
-  StructType: T;
+  StructType: new (pointer?: WasmPointer) => T;
   /**
    * Creates a new StructType object, writes its `pointer` value to the given
    * output pointer, and returns that object. Its intended usage depends on
@@ -1806,7 +1806,7 @@ export type StructPtrMapper<T> = {
    * Rule to remember: _never_ call `dispose()` on an instance returned by this
    * function.
    */
-  get: (ptr: WasmPointer) => T;
+  get: (ptr: WasmPointer) => T | undefined;
 
   /**
    * Identical to get() but also disconnects the mapping between the given
@@ -1823,7 +1823,7 @@ export type StructPtrMapper<T> = {
    * Calling this method obligates the caller to call `dispose()` on the
    * returned object when they're done with it.
    */
-  unget: (ptr: WasmPointer, val: T) => void;
+  unget: (ptr: WasmPointer, unused?: T) => T | undefined;
 
   /** Works like `unget()` plus it calls `dispose()` on the `StructType` object. */
   dispose: (ptr: WasmPointer) => void;
@@ -1989,9 +1989,9 @@ export class sqlite3_vfs extends SQLiteStruct {
   $iVersion: number;
   $szOsFile: number;
   $mxPathname: number;
-  pNext: WasmPointer;
+  $pNext: WasmPointer;
   $zName: WasmPointer;
-  pAppData: WasmPointer;
+  $pAppData: WasmPointer;
 
   constructor(pointer?: WasmPointer);
   xOpen: (
@@ -2029,7 +2029,7 @@ export class sqlite3_vfs extends SQLiteStruct {
 }
 
 export class sqlite3_io_methods extends SQLiteStruct {
-  iVersion: number;
+  $iVersion: number;
 
   constructor(pointer?: WasmPointer);
   xClose: (file: WasmPointer) => Sqlite3Result;
@@ -2079,21 +2079,21 @@ export class sqlite3_file extends SQLiteStruct {
 }
 
 export class sqlite3_vtab extends SQLiteStruct {
-  pModule: WasmPointer;
-  nRef: number;
-  zErrMsg: WasmPointer;
+  $pModule: WasmPointer;
+  $nRef: number;
+  $zErrMsg: WasmPointer;
 
   constructor(pointer?: WasmPointer);
 }
 
 export class sqlite3_vtab_cursor extends SQLiteStruct {
-  pVtab: WasmPointer;
+  $pVtab: WasmPointer;
 
   constructor(pointer?: WasmPointer);
 }
 
 export class sqlite3_module extends SQLiteStruct {
-  iVersion: number;
+  $iVersion: number;
 
   constructor(pointer?: WasmPointer);
   xCreate: (
@@ -2151,6 +2151,13 @@ export class sqlite3_module extends SQLiteStruct {
     ppArg: WasmPointer,
   ) => Sqlite3Result;
   xRename: (pVtab: WasmPointer, zNew: WasmPointer) => Sqlite3Result;
+  xIntegrity: (
+    pVtab: WasmPointer,
+    zSchema: WasmPointer,
+    zTabName: WasmPointer,
+    mFlags: number,
+    pzErr: WasmPointer,
+  ) => Sqlite3Result;
   xSavepoint: (pVtab: WasmPointer, iSavepoint: number) => Sqlite3Result;
   xRelease: (pVtab: WasmPointer, iSavepoint: number) => Sqlite3Result;
   xRollbackTo: (pVtab: WasmPointer, iSavepoint: number) => Sqlite3Result;
@@ -2158,48 +2165,85 @@ export class sqlite3_module extends SQLiteStruct {
 }
 
 export class sqlite3_index_constraint extends SQLiteStruct {
-  iColumn: number;
-  op: number;
-  usable: number;
-  iTermOffset: number;
+  $iColumn: number;
+  $op: number;
+  $usable: number;
+  $iTermOffset: number;
 
   constructor(pointer?: WasmPointer);
 }
 
 export class sqlite3_index_constraint_usage extends SQLiteStruct {
-  argvIndex: number;
-  omit: number;
+  $argvIndex: number;
+  $omit: number;
 
   constructor(pointer?: WasmPointer);
 }
 
 export class sqlite3_index_orderby extends SQLiteStruct {
-  iColumn: number;
-  desc: number;
+  $iColumn: number;
+  $desc: number;
 
   constructor(pointer?: WasmPointer);
 }
 
 export class sqlite3_index_info extends SQLiteStruct {
-  nConstraint: number;
-  aConstraint: WasmPointer;
-  nOrderBy: number;
-  aOrderBy: WasmPointer;
-  aConstraintUsage: WasmPointer;
-  idxNum: number;
-  idxStr: WasmPointer;
-  needToFreeIdxStr: number;
-  orderByConsumed: number;
-  estimatedCost: number;
-  estimatedRows: bigint;
-  idxFlags: number;
-  colUsed: bigint;
-  sqlite3_index_constraint: sqlite3_index_constraint;
-  sqlite3_index_orderby: sqlite3_index_orderby;
-  sqlite3_index_constraint_usage: sqlite3_index_constraint_usage;
+  $nConstraint: number;
+  $aConstraint: WasmPointer;
+  $nOrderBy: number;
+  $aOrderBy: WasmPointer;
+  $aConstraintUsage: WasmPointer;
+  $idxNum: number;
+  $idxStr: WasmPointer;
+  $needToFreeIdxStr: number;
+  $orderByConsumed: number;
+  $estimatedCost: number;
+  $estimatedRows: bigint;
+  $idxFlags: number;
+  $colUsed: bigint;
+  static sqlite3_index_constraint: typeof sqlite3_index_constraint;
+  static sqlite3_index_orderby: typeof sqlite3_index_orderby;
+  static sqlite3_index_constraint_usage: typeof sqlite3_index_constraint_usage;
 
   constructor(pointer?: WasmPointer);
+
+  /**
+   * Returns a wrapper for the 0-based nth entry of `$aConstraint`, or its WASM
+   * pointer if `asPtr` is true. Returns `false` if `n` is out of range.
+   */
+  nthConstraint(n: number, asPtr?: false): sqlite3_index_constraint | false;
+  nthConstraint(n: number, asPtr: true): WasmPointer | false;
+
+  /** Works like `nthConstraint()` but for the entries of `$aConstraintUsage`. */
+  nthConstraintUsage(n: number, asPtr?: false): sqlite3_index_constraint_usage | false;
+  nthConstraintUsage(n: number, asPtr: true): WasmPointer | false;
+
+  /** Works like `nthConstraint()` but for the entries of `$aOrderBy`. */
+  nthOrderBy(n: number, asPtr?: false): sqlite3_index_orderby | false;
+  nthOrderBy(n: number, asPtr: true): WasmPointer | false;
 }
+
+type VtabMethodMap = {
+  [K in Extract<keyof sqlite3_module, `x${string}`>]: (
+    ...args: Parameters<sqlite3_module[K]>
+  ) => number;
+};
+
+/**
+ * Two methods which may share one implementation: `true` stands for the other
+ * method's implementation, so only one of them can be `true`.
+ */
+type VtabMethodPair<A extends keyof VtabMethodMap, B extends keyof VtabMethodMap> =
+  | ({ [K in A]: VtabMethodMap[K] } & { [K in B]?: VtabMethodMap[K] | true })
+  | ({ [K in A]?: true } & { [K in B]: VtabMethodMap[K] })
+  | { [K in A | B]?: undefined };
+
+/** The `methods` object of `vtab.setupModule()`. */
+export type VtabMethods = Partial<
+  Omit<VtabMethodMap, 'xCreate' | 'xConnect' | 'xDestroy' | 'xDisconnect'>
+> &
+  VtabMethodPair<'xCreate', 'xConnect'> &
+  VtabMethodPair<'xDestroy', 'xDisconnect'>;
 
 export type Sqlite3Static = {
   /** The namespace for the C-style APIs. */
@@ -2496,7 +2540,7 @@ export type Sqlite3Static = {
      * `opt.struct` or a new sqlite3_module instance, depending on how it's
      * called).
      */
-    setupModule: {
+    setupModule: (opt: {
       /**
        * An object containing a mapping of properties with the C-side names of
        * the sqlite3_module methods, e.g. `xCreate`, `xBestIndex`, etc., to JS
@@ -2512,19 +2556,7 @@ export type Sqlite3Static = {
        * - If `methods.xDisconnect` is true then the value of `methods.xDestroy`
        *   is used in its place, and vice versa.
        */
-      methods: Omit<sqlite3_module, 'iVersion'> &
-        (
-          | {
-              xConnect: undefined;
-            }
-          | { xCreate: undefined }
-        ) &
-        (
-          | {
-              xDisconnect: undefined;
-            }
-          | { xDestroy: undefined }
-        );
+      methods: VtabMethods;
 
       /**
        * (default=false): if truthy, the given methods are not mapped as-is, but
@@ -2551,7 +2583,7 @@ export type Sqlite3Static = {
        * of methods it has.
        */
       iVersion?: number;
-    };
+    }) => sqlite3_module;
   };
 };
 
