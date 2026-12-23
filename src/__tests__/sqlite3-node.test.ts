@@ -119,6 +119,18 @@ test('Node.js build sanity check', async () => {
     db.exec('CREATE TABLE off_test(id); INSERT INTO off_test VALUES (1);');
     expect(typeof db.selectValue('SELECT sqlite_offset(id) FROM off_test')).toBe('number');
 
+    // Pointer allocation with the default arguments
+    const { wasm } = sqlite3;
+    const ptr: number = wasm.allocPtr();
+    expect(wasm.peekPtr(ptr)).toBe(0);
+    wasm.dealloc(ptr);
+    const scope = wasm.scopedAllocPush();
+    const scopedPtr: number = wasm.scopedAllocPtr();
+    expect(wasm.peekPtr(scopedPtr)).toBe(0);
+    const scopedPtrs: number[] = wasm.scopedAllocPtr(2);
+    expect(scopedPtrs).toHaveLength(2);
+    wasm.scopedAllocPop(scope);
+
     // 13. Blobs
     const blobData = new Uint8Array([0x00, 0xff, 0xaa, 0x55]);
     db.exec({

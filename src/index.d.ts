@@ -2690,7 +2690,7 @@ export type WASM_API = {
    * pass false when the client code is certain that it will only get/fetch
    * 4-byte values (or smaller).
    */
-  allocPtr(howMany: 1 | undefined, safePtrSize?: boolean): WasmPointer;
+  allocPtr(howMany?: 1, safePtrSize?: boolean): WasmPointer;
   allocPtr(howMany: number, safePtrSize?: boolean): WasmPointer[];
 
   /**
@@ -2817,7 +2817,7 @@ export type WASM_API = {
    * Works just like `allocPtr()` but stores the result of the allocation in the
    * current scope.
    */
-  scopedAllocPt(howMany: 1 | undefined, safePtrSize?: boolean): WasmPointer;
+  scopedAllocPtr(howMany?: 1, safePtrSize?: boolean): WasmPointer;
   scopedAllocPtr(howMany: number, safePtrSize?: boolean): WasmPointer[];
 
   /**
