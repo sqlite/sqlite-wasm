@@ -132,6 +132,16 @@ test('Node.js build sanity check', async () => {
     expect(retrievedBlob).toBeInstanceOf(Uint8Array);
     expect(retrievedBlob).toEqual(blobData);
 
+    // Binding single values by index or parameter name
+    const namedStmt = db.prepare('SELECT :a, $b, ?3');
+    try {
+      namedStmt.bind(':a', 'x').bind('$b', true).bind(3, 1.5);
+      expect(namedStmt.step()).toBe(true);
+      expect(namedStmt.get([])).toEqual(['x', 1, 1.5]);
+    } finally {
+      namedStmt.finalize();
+    }
+
     // 14. Error handling
     expect(() => {
       db.exec('INVALID SQL');

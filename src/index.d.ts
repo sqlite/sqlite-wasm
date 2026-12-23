@@ -199,9 +199,10 @@ export class PreparedStatement {
    * Binds a value to a bindable parameter.
    *
    * @param idx The index of the bindable parameter to bind to, **ACHTUNG**:
-   *   1-based!
+   *   1-based! Or the name of a named parameter, including its prefix
+   *   character, e.g. `":name"`.
    */
-  bind(idx: number, binding: SqlValue): this;
+  bind(idx: number | string, binding: SqlValue | boolean): this;
 
   /**
    * Special case of {@link PreparedStatement#bind} which binds the given value
